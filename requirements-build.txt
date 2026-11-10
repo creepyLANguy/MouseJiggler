@@ -1,0 +1,4 @@
+# Used only on the developer/build machine. These packages are bundled into the EXE.
+Pillow>=10,<13
+pystray>=0.19.5,<0.20
+PyInstaller>=6,<7
