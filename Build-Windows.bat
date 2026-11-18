@@ -10,10 +10,10 @@ set "PYTHON_INSTALLER=%TEMP%\MouseJiggler-Python-3.14.10-amd64.exe"
 set "PYTHON_INSTALLER_URL=https://www.python.org/ftp/python/3.14.10/python-3.14.10-amd64.exe"
 set "PYTHON_INSTALLER_SHA256=92480239264744fe0386a1bd8275786fefa126e3129e56a68e22b52c73329965"
 
- echo ========================================
- echo       MOUSE JIGGLER - EXE BUILDER
- echo ========================================
- echo.
+echo ========================================
+echo       MOUSE JIGGLER - EXE BUILDER
+echo ========================================
+echo.
 
 rem Reuse a per-user Python 3.14 install if present.
 if exist "%LOCAL_PYTHON%" goto use_local_python
@@ -33,9 +33,9 @@ if /i not "%PROCESSOR_ARCHITECTURE%"=="AMD64" goto unsupported_arch
 powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -Uri '%PYTHON_INSTALLER_URL%' -OutFile '%PYTHON_INSTALLER%'; $actual = (Get-FileHash -LiteralPath '%PYTHON_INSTALLER%' -Algorithm SHA256).Hash; if ($actual -ne '%PYTHON_INSTALLER_SHA256%') { throw 'The downloaded Python installer failed SHA-256 verification.' }"
 if errorlevel 1 goto python_download_failed
 
- echo.
- echo Installing Python for the current Windows user...
- echo.
+echo.
+echo Installing Python for the current Windows user...
+echo.
 "%PYTHON_INSTALLER%" /quiet InstallAllUsers=0 TargetDir="%LOCALAPPDATA%\Programs\Python\Python314" Include_launcher=0 Include_pip=1 Include_test=0 PrependPath=0 Shortcuts=0
 if errorlevel 1 goto python_install_failed
 
@@ -104,7 +104,10 @@ if errorlevel 1 goto failed
 echo.
 if not exist "dist\MouseJiggler.exe" goto executable_missing
 
-echo.
+rem When called by the update/install script, leave launching and pausing to
+rem that script. It will copy the EXE to its own folder and launch that copy.
+if /i "%MJ_WRAPPER_MODE%"=="1" goto wrapper_build_complete
+
 echo Starting MouseJiggler.exe...
 start "" "%CD%\dist\MouseJiggler.exe"
 if errorlevel 1 goto executable_launch_failed
@@ -123,6 +126,19 @@ echo Copy ONLY MouseJiggler.exe to another end-user Windows PC.
 echo No Python, pip, administrator rights, or internet connection is needed there.
 echo.
 pause
+exit /b 0
+
+:wrapper_build_complete
+echo.
+echo ========================================
+echo BUILD COMPLETE
+echo ========================================
+echo.
+echo Temporary build output is:
+echo %CD%\dist\MouseJiggler.exe
+echo.
+echo Returning control to the update/install script...
+echo.
 exit /b 0
 
 :executable_missing
