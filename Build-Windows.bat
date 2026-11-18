@@ -106,14 +106,37 @@ echo ========================================
 echo BUILD COMPLETE
 echo ========================================
 echo.
+if not exist "dist\MouseJiggler.exe" goto executable_missing
+
+echo.
+echo Starting MouseJiggler.exe...
+start "" "%CD%\dist\MouseJiggler.exe"
+if errorlevel 1 goto executable_launch_failed
+
+echo.
+echo ========================================
+echo BUILD COMPLETE
+echo ========================================
+echo.
 echo Your standalone executable is:
 echo %CD%\dist\MouseJiggler.exe
 echo.
-echo Copy ONLY MouseJiggler.exe to the end user's Windows PC.
-echo No Python, pip, administrator rights, or internet connection is needed there.
+echo MouseJiggler.exe has been launched successfully.
+echo Mouse Jiggler is now running and available in the system tray.
+echo No Python, pip, administrator rights, or internet connection is needed to run it.
 echo.
 pause
 exit /b 0
+
+:executable_missing
+echo.
+echo ERROR: The build completed, but dist\MouseJiggler.exe was not found.
+goto failed
+
+:executable_launch_failed
+echo.
+echo ERROR: The executable was built but Windows could not start it.
+goto failed
 
 :failed
 echo.
