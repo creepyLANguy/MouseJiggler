@@ -57,6 +57,12 @@ popd
 
 if not "%BUILD_EXIT_CODE%"=="0" goto build_failed
 
+rem Place the completed executable beside this update/install script.
+echo.
+echo Copying MouseJiggler.exe to this script's folder...
+copy /y "%SOURCE_DIR%\dist\MouseJiggler.exe" "%~dp0MouseJiggler.exe" >nul
+if errorlevel 1 goto executable_copy_failed
+
 exit /b 0
 
 :cleanup_failed
@@ -109,6 +115,16 @@ exit /b 1
 echo.
 echo ERROR: Build-Windows.bat reported a failure.
 echo Review the build output above and try again.
+echo.
+pause
+exit /b 1
+
+:executable_copy_failed
+echo.
+echo ERROR: MouseJiggler.exe was built but could not be copied beside this script.
+echo Source: %SOURCE_DIR%\dist\MouseJiggler.exe
+echo Destination: %~dp0MouseJiggler.exe
+echo Check that the destination folder is writable and the file is not locked.
 echo.
 pause
 exit /b 1
