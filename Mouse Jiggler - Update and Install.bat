@@ -67,7 +67,15 @@ if not "%BUILD_EXIT_CODE%"=="0" goto build_failed
 rem Confirm the build output exists before attempting the copy.
 if not exist "%SOURCE_DIR%\dist\MouseJiggler.exe" goto executable_missing
 
+rem The destination may be the currently running desktop copy. Close the app
+rem before replacing it; also clears any older temp-launched instance.
 echo.
+echo Closing any currently running MouseJiggler.exe before updating...
+taskkill /IM MouseJiggler.exe /T /F >nul 2>&1
+timeout /t 2 /nobreak >nul
+tasklist /FI "IMAGENAME eq MouseJiggler.exe" /NH | find /I "MouseJiggler.exe" >nul
+if not errorlevel 1 goto executable_close_failed
+
 echo Copying MouseJiggler.exe beside this update/install script...
 copy /y "%SOURCE_DIR%\dist\MouseJiggler.exe" "%SCRIPT_DIR%MouseJiggler.exe" >nul
 if errorlevel 1 goto executable_copy_failed
@@ -153,12 +161,20 @@ echo.
 pause
 exit /b 1
 
+:executable_close_failed
+echo.
+echo ERROR: A MouseJiggler.exe process is still running and could not be closed.
+echo Close Mouse Jiggler from the system tray, then run this script again.
+echo.
+pause
+exit /b 1
+
 :executable_copy_failed
 echo.
 echo ERROR: MouseJiggler.exe was built but could not be copied beside this script.
 echo Source: %SOURCE_DIR%\dist\MouseJiggler.exe
 echo Destination: %SCRIPT_DIR%MouseJiggler.exe
-echo Check that the destination folder is writable and that MouseJiggler.exe is not already running from that destination.
+echo Check that the destination folder is writable and the file is not locked.
 echo.
 pause
 exit /b 1
