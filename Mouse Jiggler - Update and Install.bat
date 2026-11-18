@@ -6,6 +6,7 @@ set "ARCHIVE_URL=https://codeload.github.com/creepyLANguy/MouseJiggler/zip/refs/
 set "WORK_DIR=%TEMP%\MouseJiggler-Latest"
 set "ZIP_FILE=%TEMP%\MouseJiggler-main.zip"
 set "SOURCE_DIR=%WORK_DIR%\MouseJiggler-main"
+set "SCRIPT_DIR=%~dp0"
 
 rem Pass paths through environment variables to avoid quoting issues in PowerShell.
 set "MJ_WORK=%WORK_DIR%"
@@ -46,6 +47,9 @@ del /q "%ZIP_FILE%"
 echo.
 echo Source downloaded and extracted successfully.
 echo Starting the build from the downloaded folder...
+echo The build output will be created in the temporary folder.
+echo After the build finishes, this script will copy the EXE here:
+echo "%SCRIPT_DIR%MouseJiggler.exe"
 echo.
 
 pushd "%SOURCE_DIR%"
@@ -57,12 +61,28 @@ popd
 
 if not "%BUILD_EXIT_CODE%"=="0" goto build_failed
 
-rem Place the completed executable beside this update/install script.
-echo.
-echo Copying MouseJiggler.exe to this script's folder...
-copy /y "%SOURCE_DIR%\dist\MouseJiggler.exe" "%~dp0MouseJiggler.exe" >nul
-if errorlevel 1 goto executable_copy_failed
+rem The build script creates the EXE in the temporary source folder.
+if not exist "%SOURCE_DIR%\dist\MouseJiggler.exe" goto executable_missing
 
+rem Copy the completed executable beside this update/install script.
+echo.
+echo Copying MouseJiggler.exe to the folder containing this script...
+copy /y "%SOURCE_DIR%\dist\MouseJiggler.exe" "%SCRIPT_DIR%MouseJiggler.exe" >nul
+if errorlevel 1 goto executable_copy_failed
+if not exist "%SCRIPT_DIR%MouseJiggler.exe" goto executable_copy_failed
+
+echo.
+echo ========================================
+echo   MOUSE JIGGLER - INSTALLATION COMPLETE
+echo ========================================
+echo.
+echo MouseJiggler.exe was copied successfully to:
+echo "%SCRIPT_DIR%MouseJiggler.exe"
+echo.
+echo The temporary build copy is located at:
+echo "%SOURCE_DIR%\dist\MouseJiggler.exe"
+echo.
+pause
 exit /b 0
 
 :cleanup_failed
@@ -119,11 +139,19 @@ echo.
 pause
 exit /b 1
 
+:executable_missing
+echo.
+echo ERROR: The build completed, but the expected executable was not found:
+echo %SOURCE_DIR%\dist\MouseJiggler.exe
+echo.
+pause
+exit /b 1
+
 :executable_copy_failed
 echo.
 echo ERROR: MouseJiggler.exe was built but could not be copied beside this script.
 echo Source: %SOURCE_DIR%\dist\MouseJiggler.exe
-echo Destination: %~dp0MouseJiggler.exe
+echo Destination: %SCRIPT_DIR%MouseJiggler.exe
 echo Check that the destination folder is writable and the file is not locked.
 echo.
 pause
