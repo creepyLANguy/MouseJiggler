@@ -3,8 +3,9 @@ setlocal EnableExtensions
 title Download and Build Mouse Jiggler
 
 set "ARCHIVE_URL=https://codeload.github.com/creepyLANguy/MouseJiggler/zip/refs/heads/main"
-set "WORK_DIR=%TEMP%\MouseJiggler-Latest"
-set "ZIP_FILE=%TEMP%\MouseJiggler-main.zip"
+set "RUN_ID=%RANDOM%-%RANDOM%-%RANDOM%"
+set "WORK_DIR=%TEMP%\MouseJiggler-Latest-%RUN_ID%"
+set "ZIP_FILE=%TEMP%\MouseJiggler-main-%RUN_ID%.zip"
 set "SOURCE_DIR=%WORK_DIR%\MouseJiggler-main"
 set "SCRIPT_DIR=%~dp0"
 
@@ -17,11 +18,9 @@ echo   MOUSE JIGGLER - LATEST VERSION BUILDER
 echo ========================================
 echo.
 
-rem Start from a clean temporary folder so this always builds the latest source.
-if exist "%WORK_DIR%" (
-    rmdir /s /q "%WORK_DIR%"
-    if exist "%WORK_DIR%" goto cleanup_failed
-)
+rem Use a unique temporary folder for each run. This avoids conflicts with an
+rem earlier MouseJiggler.exe that may still be running from an older temp folder.
+if exist "%WORK_DIR%" goto folder_create_failed
 
 if exist "%ZIP_FILE%" (
     del /q "%ZIP_FILE%"
@@ -47,54 +46,61 @@ del /q "%ZIP_FILE%"
 echo.
 echo Source downloaded and extracted successfully.
 echo Starting the build from the downloaded folder...
-echo The build output will be created in the temporary folder.
-echo After the build finishes, this script will copy the EXE here:
+echo.
+echo The final executable will be copied beside this script:
 echo "%SCRIPT_DIR%MouseJiggler.exe"
 echo.
 
 pushd "%SOURCE_DIR%"
 if errorlevel 1 goto folder_open_failed
 
+rem Tell Build-Windows.bat that this is an installer-managed build.
+rem In this mode it must not launch the temporary EXE or pause before returning.
+set "MJ_WRAPPER_MODE=1"
 call Build-Windows.bat
 set "BUILD_EXIT_CODE=%ERRORLEVEL%"
+set "MJ_WRAPPER_MODE="
 popd
 
 if not "%BUILD_EXIT_CODE%"=="0" goto build_failed
 
-rem The build script creates the EXE in the temporary source folder.
+rem Confirm the build output exists before attempting the copy.
 if not exist "%SOURCE_DIR%\dist\MouseJiggler.exe" goto executable_missing
 
-rem Copy the completed executable beside this update/install script.
 echo.
-echo Copying MouseJiggler.exe to the folder containing this script...
+echo Copying MouseJiggler.exe beside this update/install script...
 copy /y "%SOURCE_DIR%\dist\MouseJiggler.exe" "%SCRIPT_DIR%MouseJiggler.exe" >nul
 if errorlevel 1 goto executable_copy_failed
 if not exist "%SCRIPT_DIR%MouseJiggler.exe" goto executable_copy_failed
+
+rem The temporary build is no longer needed. Remove it before launching the
+rem desktop copy so the running application never locks the temporary folder.
+rmdir /s /q "%WORK_DIR%"
+if exist "%WORK_DIR%" (
+    echo.
+    echo WARNING: The temporary build folder could not be removed:
+    echo "%WORK_DIR%"
+    echo The desktop executable was copied successfully, so this is not fatal.
+)
+
+echo.
+echo Starting the desktop copy of MouseJiggler.exe...
+start "" "%SCRIPT_DIR%MouseJiggler.exe"
+if errorlevel 1 goto executable_launch_failed
 
 echo.
 echo ========================================
 echo   MOUSE JIGGLER - INSTALLATION COMPLETE
 echo ========================================
 echo.
-echo MouseJiggler.exe was copied successfully to:
+echo MouseJiggler.exe was copied to and launched from:
 echo "%SCRIPT_DIR%MouseJiggler.exe"
-echo.
-echo The temporary build copy is located at:
-echo "%SOURCE_DIR%\dist\MouseJiggler.exe"
 echo.
 pause
 exit /b 0
 
-:cleanup_failed
-echo ERROR: Could not remove the previous temporary download folder:
-echo %WORK_DIR%
-echo Close any programs using that folder and try again.
-echo.
-pause
-exit /b 1
-
 :archive_cleanup_failed
-echo ERROR: Could not remove the previous downloaded ZIP file:
+echo ERROR: Could not remove the downloaded ZIP file:
 echo %ZIP_FILE%
 echo Close any programs using that file and try again.
 echo.
@@ -102,7 +108,7 @@ pause
 exit /b 1
 
 :folder_create_failed
-echo ERROR: Could not create the temporary download folder:
+echo ERROR: Could not create the unique temporary download folder:
 echo %WORK_DIR%
 echo.
 pause
@@ -152,7 +158,15 @@ echo.
 echo ERROR: MouseJiggler.exe was built but could not be copied beside this script.
 echo Source: %SOURCE_DIR%\dist\MouseJiggler.exe
 echo Destination: %SCRIPT_DIR%MouseJiggler.exe
-echo Check that the destination folder is writable and the file is not locked.
+echo Check that the destination folder is writable and that MouseJiggler.exe is not already running from that destination.
+echo.
+pause
+exit /b 1
+
+:executable_launch_failed
+echo.
+echo ERROR: MouseJiggler.exe was copied successfully but Windows could not launch it.
+echo Destination: %SCRIPT_DIR%MouseJiggler.exe
 echo.
 pause
 exit /b 1
