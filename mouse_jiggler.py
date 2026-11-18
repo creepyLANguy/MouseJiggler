@@ -86,8 +86,8 @@ class MouseJigglerApp:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
         self.root.title("Mouse Jiggler")
-        self.root.geometry("360x235")
-        self.root.minsize(330, 220)
+        self.root.geometry("380x270")
+        self.root.minsize(350, 260)
         self.root.protocol("WM_DELETE_WINDOW", self.hide_to_tray)
         self.root.bind("<Unmap>", self._on_unmap)
 
@@ -236,6 +236,7 @@ class MouseJigglerApp:
             # The new interval will be used immediately after the cursor is returned.
             pass
         self._update_status()
+        self._update_tray_title()
 
     def toggle_running(self) -> None:
         if self.running:
@@ -341,7 +342,7 @@ class MouseJigglerApp:
 
     def _update_tray_title(self) -> None:
         try:
-            state = "Running" if self.running else "Stopped"
+            state = f"Running ({self.interval.get()}s)" if self.running else "Stopped"
             self.tray_icon.title = f"Mouse Jiggler - {state}"
         except Exception:
             pass
