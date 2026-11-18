@@ -86,8 +86,9 @@ class MouseJigglerApp:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
         self.root.title("Mouse Jiggler")
-        self.root.geometry("380x270")
+        self.root.geometry("350x260")
         self.root.minsize(350, 260)
+        self.root.resizable(False, False)
         self.root.protocol("WM_DELETE_WINDOW", self.hide_to_tray)
         self.root.bind("<Unmap>", self._on_unmap)
 
