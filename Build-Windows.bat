@@ -119,7 +119,8 @@ echo %CD%\dist\MouseJiggler.exe
 echo.
 echo MouseJiggler.exe has been launched successfully.
 echo Mouse Jiggler is now running and available in the system tray.
-echo No Python, pip, administrator rights, or internet connection is needed to run it.
+echo Copy ONLY MouseJiggler.exe to another end-user Windows PC.
+echo No Python, pip, administrator rights, or internet connection is needed there.
 echo.
 pause
 exit /b 0
