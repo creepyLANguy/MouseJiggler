@@ -1,37 +1,3 @@
-                    _                       __
-                  /   \                  /      \
-                 '      \              /          \
-                |       |Oo          o|            |
-                `    \  |OOOo......oOO|   /        |
-                 `    \\OOOOOOOOOOOOOOO\//        /
-                   \ _o\OOOOOOOOOOOOOOOO//. ___ /
-               ______OOOOOOOOOOOOOOOOOOOOOOOo.___
-                --- OO'* `OOOOOOOOOO'*  `OOOOO--
-                    OO.   OOOOOOOOO'    .OOOOO o
-                    `OOOooOOOOOOOOOooooOOOOOO'OOOo
-                  .OO "OOOOOOOOOOOOOOOOOOOO"OOOOOOOo
-              __ OOOOOO`OOOOOOOOOOOOOOOO"OOOOOOOOOOOOo
-             ___OOOOOOOO_"OOOOOOOOOOO"_OOOOOOOOOOOOOOOO
-               OOOOO^OOOO0`(____)/"OOOOOOOOOOOOO^OOOOOO
-               OOOOO OO000/000000\000000OOOOOOOO OOOOOO
-               OOOOO O0000000000000000 ppppoooooOOOOOO
-               `OOOOO 0000000000000000 QQQQ "OOOOOOO"
-                o"OOOO 000000000000000oooooOOoooooooO'
-                OOo"OOOO.00000000000000000000OOOOOOOO'
-               OOOOOO QQQQ 0000000000000000000OOOOOOO
-              OOOOOO00eeee00000000000000000000OOOOOOOO.
-             OOOOOOOO000000000000000000000000OOOOOOOOOO
-             OOOOOOOOO00000000000000000000000OOOOOOOOOO
-             `OOOOOOOOO000000000000000000000OOOOOOOOOOO
-               "OOOOOOOO0000000000000000000OOOOOOOOOOO'
-                 "OOOOOOO00000000000000000OOOOOOOOOO"
-      .ooooOOOOOOOo"OOOOOOO000000000000OOOOOOOOOOO"
-    .OOO"""""""""".oOOOOOOOOOOOOOOOOOOOOOOOOOOOOo
-    OOO         QQQQO"'                     `"QQQQ
-    OOO
-    `OOo.
-      `"OOOOOOOOOOOOoooooooo.
-
 # Mouse Jiggler for Windows
 
 A small Windows utility with:
@@ -61,6 +27,12 @@ EXE is damaged, the app displays an error asking the user to obtain a fresh copy
 Build on a Windows machine (PyInstaller does not produce a native Windows EXE
 when run on Linux or macOS).
 
+For a one-step build of the latest `main` branch, run
+`DownloadLatestVersionAndInstall.bat`. It downloads the public GitHub ZIP
+archive of the latest `main` branch, extracts it into a temporary folder, and
+runs `Build-Windows.bat` from that fresh copy. Git for Windows and a GitHub
+account are not required; an internet connection is needed.
+
 1. Extract this project folder.
 2. Double-click `Build-Windows.bat`.
 3. The builder checks for Python 3.14. If it is missing, it downloads the
@@ -71,7 +43,8 @@ when run on Linux or macOS).
 4. The builder creates a local `.build-venv` and installs the packaging tools
    and dependencies there. An internet connection is needed on the build
    machine to download Python (if needed) and the build packages.
-5. When it completes, find the standalone executable at:
+5. After packaging succeeds, the builder automatically launches `MouseJiggler.exe`.
+   The standalone executable is saved at:
 
    `dist\\MouseJiggler.exe`
 
