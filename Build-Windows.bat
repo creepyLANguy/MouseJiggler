@@ -102,10 +102,6 @@ echo Packaging MouseJiggler.exe...
 if errorlevel 1 goto failed
 
 echo.
-echo ========================================
-echo BUILD COMPLETE
-echo ========================================
-echo.
 if not exist "dist\MouseJiggler.exe" goto executable_missing
 
 echo.
