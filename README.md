@@ -28,7 +28,7 @@ Build on a Windows machine (PyInstaller does not produce a native Windows EXE
 when run on Linux or macOS).
 
 For a one-step build of the latest `main` branch, run
-`DownloadLatestVersionAndInstall.bat`. It downloads the public GitHub ZIP
+`Mouse Jiggler - Update and Install.bat`. It downloads the public GitHub ZIP
 archive of the latest `main` branch, extracts it into a temporary folder, and
 runs `Build-Windows.bat` from that fresh copy. Git for Windows and a GitHub
 account are not required; an internet connection is needed.
