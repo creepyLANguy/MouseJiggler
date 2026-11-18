@@ -43,7 +43,8 @@ script clones the latest `main` into a temporary folder and runs
 4. The builder creates a local `.build-venv` and installs the packaging tools
    and dependencies there. An internet connection is needed on the build
    machine to download Python (if needed) and the build packages.
-5. When it completes, find the standalone executable at:
+5. After packaging succeeds, the builder automatically launches `MouseJiggler.exe`.
+   The standalone executable is saved at:
 
    `dist\\MouseJiggler.exe`
 
