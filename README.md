@@ -1,37 +1,3 @@
-                    _                       __
-                  /   \                  /      \
-                 '      \              /          \
-                |       |Oo          o|            |
-                `    \  |OOOo......oOO|   /        |
-                 `    \\OOOOOOOOOOOOOOO\//        /
-                   \ _o\OOOOOOOOOOOOOOOO//. ___ /
-               ______OOOOOOOOOOOOOOOOOOOOOOOo.___
-                --- OO'* `OOOOOOOOOO'*  `OOOOO--
-                    OO.   OOOOOOOOO'    .OOOOO o
-                    `OOOooOOOOOOOOOooooOOOOOO'OOOo
-                  .OO "OOOOOOOOOOOOOOOOOOOO"OOOOOOOo
-              __ OOOOOO`OOOOOOOOOOOOOOOO"OOOOOOOOOOOOo
-             ___OOOOOOOO_"OOOOOOOOOOO"_OOOOOOOOOOOOOOOO
-               OOOOO^OOOO0`(____)/"OOOOOOOOOOOOO^OOOOOO
-               OOOOO OO000/000000\000000OOOOOOOO OOOOOO
-               OOOOO O0000000000000000 ppppoooooOOOOOO
-               `OOOOO 0000000000000000 QQQQ "OOOOOOO"
-                o"OOOO 000000000000000oooooOOoooooooO'
-                OOo"OOOO.00000000000000000000OOOOOOOO'
-               OOOOOO QQQQ 0000000000000000000OOOOOOO
-              OOOOOO00eeee00000000000000000000OOOOOOOO.
-             OOOOOOOO000000000000000000000000OOOOOOOOOO
-             OOOOOOOOO00000000000000000000000OOOOOOOOOO
-             `OOOOOOOOO000000000000000000000OOOOOOOOOOO
-               "OOOOOOOO0000000000000000000OOOOOOOOOOO'
-                 "OOOOOOO00000000000000000OOOOOOOOOO"
-      .ooooOOOOOOOo"OOOOOOO000000000000OOOOOOOOOOO"
-    .OOO"""""""""".oOOOOOOOOOOOOOOOOOOOOOOOOOOOOo
-    OOO         QQQQO"'                     `"QQQQ
-    OOO
-    `OOo.
-      `"OOOOOOOOOOOOoooooooo.
-
 # Mouse Jiggler for Windows
 
 A small Windows utility with:
@@ -60,6 +26,12 @@ EXE is damaged, the app displays an error asking the user to obtain a fresh copy
 
 Build on a Windows machine (PyInstaller does not produce a native Windows EXE
 when run on Linux or macOS).
+
+For a one-step build of the latest `main` branch, run
+`DownloadLatestVersionAndInstall.bat`. It requires Git for Windows and an
+authenticated GitHub account with access to this private repository. The
+script clones the latest `main` into a temporary folder and runs
+`Build-Windows.bat` from that fresh copy.
 
 1. Extract this project folder.
 2. Double-click `Build-Windows.bat`.
