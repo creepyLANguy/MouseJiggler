@@ -7,6 +7,8 @@ A small Windows utility with:
 - Minimise-to-tray and close-to-tray behaviour.
 - A tray menu with Open, Start, Stop and Exit.
 - No administrator privileges required.
+- Requests that Windows keep the system and display awake while active.
+- Periodically injects mouse movement events to refresh the interactive idle timer.
 - A single-file `MouseJiggler.exe` distribution.
 
 ## End-user experience
@@ -57,15 +59,27 @@ and third-party dependencies.
 
 ## Behaviour notes
 
-- The first cursor movement occurs after the selected interval has elapsed.
-- Each movement is 2 pixels horizontally, held for about 100 ms, then returned
-  to the starting position.
-- If the user moves the pointer during that brief 100 ms window, the app does
+- Pressing **Start** immediately requests that Windows keep the system awake
+  and the display on. This request remains active until **Stop** or **Exit**.
+- A simulated mouse movement is injected immediately when **Start** is
+  pressed. Further movements use the selected interval. Each movement is
+  injected with the Windows `SendInput` API, held briefly, then the pointer is
+  returned to its starting position when it is safe to do so.
+- If the user moves the pointer during that brief return window, the app does
   not force it back to the old position.
+- If Windows temporarily rejects mouse input (for example, while a secure
+  desktop is active), the app keeps its power request active, reports that
+  mouse input is unavailable, and retries at the next interval.
 - Changing the slider while running applies the new interval to the next cycle.
 - Clicking the window's X or Minimise button hides it in the system tray; it does
   **not** exit the application.
 - To quit, right-click the tray icon and select **Exit**.
+- **Windows limitations:** the power request prevents automatic system sleep
+  and display timeout, but Microsoft documents that it does not prevent the
+  screen saver from executing. Periodic mouse input is intended to reset normal
+  interactive inactivity, but the app cannot override a manually initiated
+  lock, a power-button/lid action, or organisation-enforced security policies.
+  <https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-setthreadexecutionstate>
 
 ## Dependency and permissions model
 
