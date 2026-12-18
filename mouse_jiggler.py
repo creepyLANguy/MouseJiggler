@@ -33,9 +33,32 @@ if sys.platform != "win32":
     raise SystemExit("Mouse Jiggler is a Windows-only application.")
 
 
-# Windows cursor API. Using ctypes avoids a separate mouse-control dependency.
+# Windows APIs used for mouse input, cursor positioning, and power management.
 class POINT(ctypes.Structure):
     _fields_ = [("x", wintypes.LONG), ("y", wintypes.LONG)]
+
+
+class MOUSEINPUT(ctypes.Structure):
+    _fields_ = [
+        ("dx", wintypes.LONG),
+        ("dy", wintypes.LONG),
+        ("mouseData", wintypes.DWORD),
+        ("dwFlags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        # ULONG_PTR is pointer-sized on both 32-bit and 64-bit Windows.
+        ("dwExtraInfo", ctypes.c_size_t),
+    ]
+
+
+class INPUT_UNION(ctypes.Union):
+    _fields_ = [("mi", MOUSEINPUT)]
+
+
+class INPUT(ctypes.Structure):
+    _fields_ = [
+        ("type", wintypes.DWORD),
+        ("u", INPUT_UNION),
+    ]
 
 
 _user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -46,12 +69,27 @@ _user32.SetCursorPos.restype = wintypes.BOOL
 _user32.GetSystemMetrics.argtypes = [ctypes.c_int]
 _user32.GetSystemMetrics.restype = ctypes.c_int
 
+_INPUT_MOUSE = 0
+_MOUSEEVENTF_MOVE = 0x0001
+_user32.SendInput.argtypes = [
+    ctypes.c_uint,
+    ctypes.POINTER(INPUT),
+    ctypes.c_int,
+]
+_user32.SendInput.restype = ctypes.c_uint
+
+_kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+_kernel32.SetThreadExecutionState.argtypes = [wintypes.DWORD]
+_kernel32.SetThreadExecutionState.restype = wintypes.DWORD
+
+_ES_CONTINUOUS = 0x80000000
+_ES_SYSTEM_REQUIRED = 0x00000001
+_ES_DISPLAY_REQUIRED = 0x00000002
+
 
 # GetSystemMetrics indices for the complete virtual desktop (all monitors).
 _SM_XVIRTUALSCREEN = 76
-_SM_YVIRTUALSCREEN = 77
 _SM_CXVIRTUALSCREEN = 78
-_SM_CYVIRTUALSCREEN = 79
 
 
 def get_cursor_position() -> tuple[int, int]:
@@ -64,6 +102,42 @@ def get_cursor_position() -> tuple[int, int]:
 def set_cursor_position(x: int, y: int) -> None:
     if not _user32.SetCursorPos(int(x), int(y)):
         raise ctypes.WinError(ctypes.get_last_error())
+
+
+def set_keep_awake(enabled: bool) -> None:
+    """Request that Windows keep the system and display awake on this thread."""
+    flags = _ES_CONTINUOUS
+    if enabled:
+        flags |= _ES_SYSTEM_REQUIRED | _ES_DISPLAY_REQUIRED
+
+    ctypes.set_last_error(0)
+    previous_state = _kernel32.SetThreadExecutionState(flags)
+    if previous_state == 0:
+        raise ctypes.WinError(ctypes.get_last_error() or 1)
+
+
+def send_mouse_move(dx: int, dy: int = 0) -> None:
+    """Inject a relative mouse movement event into the Windows input stream."""
+    event = INPUT()
+    event.type = _INPUT_MOUSE
+    event.u.mi = MOUSEINPUT(
+        int(dx),
+        int(dy),
+        0,
+        _MOUSEEVENTF_MOVE,
+        0,
+        0,
+    )
+
+    ctypes.set_last_error(0)
+    sent = _user32.SendInput(
+        1,
+        ctypes.byref(event),
+        ctypes.sizeof(INPUT),
+    )
+    if sent != 1:
+        # UIPI and desktop restrictions do not always provide a useful last error.
+        raise ctypes.WinError(ctypes.get_last_error() or 5)
 
 
 def make_tray_image() -> Image.Image:
@@ -95,6 +169,8 @@ class MouseJigglerApp:
         self.interval = tk.IntVar(value=30)
         self.running = False
         self.closing = False
+        self.keep_awake_active = False
+        self.input_unavailable = False
         self.interval_job: str | None = None
         self.return_job: str | None = None
         self.original_position: tuple[int, int] | None = None
@@ -111,13 +187,13 @@ class MouseJigglerApp:
         ttk.Label(outer, text="Mouse Jiggler", font=("Segoe UI", 16, "bold")).pack(anchor="w")
         ttk.Label(
             outer,
-            text="Move the pointer briefly at a regular interval.",
+            text="Keep your PC awake and gently move the pointer.",
             font=("Segoe UI", 9),
         ).pack(anchor="w", pady=(2, 15))
 
         interval_row = ttk.Frame(outer)
         interval_row.pack(fill="x")
-        ttk.Label(interval_row, text="Movement interval").pack(side="left")
+        ttk.Label(interval_row, text="Mouse movement interval").pack(side="left")
         self.interval_value = ttk.Label(
             interval_row, text="30 seconds", font=("Segoe UI", 9, "bold")
         )
@@ -248,23 +324,58 @@ class MouseJigglerApp:
     def start(self) -> None:
         if self.running or self.closing:
             return
+
+        # Apply the Windows power request immediately, rather than waiting
+        # for the first timed mouse movement.
+        try:
+            set_keep_awake(True)
+        except OSError as exc:
+            messagebox.showerror(
+                "Mouse Jiggler",
+                f"Windows could not enable keep-awake mode.\n\nDetails: {exc}",
+                parent=self.root,
+            )
+            return
+
+        self.keep_awake_active = True
+        self.input_unavailable = False
         self.running = True
         self.start_stop_button.configure(text="Stop")
         self._update_status()
         self._update_tray_title()
-        self._schedule_next_jiggle()
+        # Reset the interactive idle timer immediately; subsequent movements
+        # are scheduled after the selected interval.
+        self._jiggle()
 
     def stop(self) -> None:
-        if not self.running:
+        if not self.running and not self.keep_awake_active:
             return
+
         self.running = False
         self._cancel_job("interval_job")
         if self.return_job is not None:
             self._cancel_job("return_job")
             self._return_cursor_if_unchanged()
+
+        release_error = None
+        if self.keep_awake_active:
+            try:
+                set_keep_awake(False)
+                self.keep_awake_active = False
+            except OSError as exc:
+                release_error = exc
+
         self.start_stop_button.configure(text="Start")
         self._update_status()
         self._update_tray_title()
+
+        if release_error is not None:
+            messagebox.showerror(
+                "Mouse Jiggler",
+                "Windows could not release the keep-awake request.\n\n"
+                f"Details: {release_error}",
+                parent=self.root,
+            )
 
     def _cancel_job(self, attribute: str) -> None:
         job = getattr(self, attribute)
@@ -284,34 +395,53 @@ class MouseJigglerApp:
         self.interval_job = None
         if not self.running:
             return
+
         try:
             x, y = get_cursor_position()
             left = _user32.GetSystemMetrics(_SM_XVIRTUALSCREEN)
-            top = _user32.GetSystemMetrics(_SM_YVIRTUALSCREEN)
             width = _user32.GetSystemMetrics(_SM_CXVIRTUALSCREEN)
-            height = _user32.GetSystemMetrics(_SM_CYVIRTUALSCREEN)
             right = left + max(width, 1) - 1
-            bottom = top + max(height, 1) - 1
 
-            # Move 2 px horizontally, choosing a direction that stays on the desktop.
+            # Inject a small relative movement event. Unlike SetCursorPos alone,
+            # SendInput places mouse input into the Windows input stream.
             if x + 2 <= right:
-                target_x = x + 2
+                dx = 2
             elif x - 2 >= left:
-                target_x = x - 2
+                dx = -2
             else:
                 self._schedule_next_jiggle()
                 return
 
-            target_y = min(max(y, top), bottom)
-            set_cursor_position(target_x, target_y)
+            send_mouse_move(dx)
+            new_position = get_cursor_position()
+            self.input_unavailable = False
+            self._update_status()
+            self._update_tray_title()
+
+            # If Windows clipped the movement at a screen edge, the input event
+            # was still submitted; simply wait until the next interval.
+            if new_position == (x, y):
+                self._schedule_next_jiggle()
+                return
+
             self.original_position = (x, y)
-            self.jiggle_position = (target_x, target_y)
-            # Leave the cursor displaced briefly so Windows can process the movement.
+            self.jiggle_position = new_position
+            # Return the pointer briefly later, unless the user moves it first.
             self.return_job = self.root.after(100, self._return_cursor)
+
+        except OSError:
+            # The secure lock desktop or a higher-integrity process can reject
+            # injected input. Keep the power request active and retry later.
+            self.input_unavailable = True
+            self._update_status()
+            self._update_tray_title()
+            self._schedule_next_jiggle()
+
         except Exception as exc:
             self.stop()
             messagebox.showerror(
-                "Mouse Jiggler", f"The mouse could not be moved.\n\nDetails: {exc}",
+                "Mouse Jiggler",
+                f"An unexpected error occurred while moving the mouse.\n\nDetails: {exc}",
                 parent=self.root,
             )
 
@@ -334,16 +464,25 @@ class MouseJigglerApp:
             self._schedule_next_jiggle()
 
     def _update_status(self) -> None:
-        if self.running:
+        if not self.running:
+            self.status_label.configure(text="Status: Stopped")
+        elif self.input_unavailable:
             self.status_label.configure(
-                text=f"Status: Running · every {self.interval.get()} seconds"
+                text="Status: Keep Awake (mouse input retrying)"
             )
         else:
-            self.status_label.configure(text="Status: Stopped")
+            self.status_label.configure(
+                text=f"Status: Keep Awake · mouse every {self.interval.get()}s"
+            )
 
     def _update_tray_title(self) -> None:
         try:
-            state = f"Running ({self.interval.get()}s)" if self.running else "Stopped"
+            if not self.running:
+                state = "Stopped"
+            elif self.input_unavailable:
+                state = "Keep Awake (mouse retrying)"
+            else:
+                state = f"Keep Awake ({self.interval.get()}s)"
             self.tray_icon.title = f"Mouse Jiggler - {state}"
         except Exception:
             pass
@@ -353,6 +492,15 @@ class MouseJigglerApp:
             return
         self.closing = True
         self.running = False
+
+        # Release the request on the same Tk thread that enabled it.
+        if self.keep_awake_active:
+            try:
+                set_keep_awake(False)
+            except OSError:
+                pass
+            self.keep_awake_active = False
+
         for attribute in ("interval_job", "return_job"):
             job = getattr(self, attribute)
             if job is not None:
